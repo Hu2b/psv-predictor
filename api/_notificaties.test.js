@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { maakUitslagTekst, maakVoorspellingenTekst, maakAlleVoorspellingenRegel, maakVoorspellingenHandtekening, maakHandtekening, bepaalPosities, isTeOudVoorMelding, maakKlassement, maakKlassementRegel, maakVoorspellingen, maakVoorspellingenRegel, maakBerichtGegevens, maakHerinneringTekst, wedstrijdPad, wedstrijdLink, aftrapTijd } from './_notificaties.js'
+import { maakUitslagTekst, maakVoorspellingenTekst, maakAlleVoorspellingenRegel, maakVoorspellingenHandtekening, maakHandtekening, bepaalPosities, isTeOudVoorMelding, maakKlassement, maakKlassementRegel, maakVoorspellingen, maakVoorspellingenRegel, maakBerichtGegevens, schakelaarStaatAan, maakHerinneringTekst, wedstrijdPad, wedstrijdLink, aftrapTijd } from './_notificaties.js'
 
 test('maakHandtekening: zelfde uitslag en punten geeft dezelfde vingerafdruk, ongeacht sleutelvolgorde', () => {
   const a = maakHandtekening({ uitslag: { home: 2, away: 1 }, punten: { p1: 10, p2: 0 } })
@@ -184,4 +184,21 @@ test('maakHerinneringTekst: zonder link gewoon de tekst, zonder losse lege regel
   const tekst = maakHerinneringTekst(['PSV – Ajax', '16:30'])
   assert.ok(!tekst.includes('http'))
   assert.equal(tekst, tekst.trimEnd())
+})
+
+test('schakelaarStaatAan: standaard uit', () => {
+  // Niets in de database betekent uit. Wie WhatsApp aan wil hebben, zet hem
+  // bewust aan; zo gaat de app nooit ongemerkt berichten sturen.
+  assert.equal(schakelaarStaatAan(undefined), false)
+  assert.equal(schakelaarStaatAan(null), false)
+  assert.equal(schakelaarStaatAan({}), false)
+})
+
+test('schakelaarStaatAan: alleen een echte true telt als aan', () => {
+  assert.equal(schakelaarStaatAan({ aan: true }), true)
+  assert.equal(schakelaarStaatAan({ aan: false }), false)
+  // Geen losse waarheid-achtige waarden: een oud of half geschreven record
+  // mag WhatsApp niet per ongeluk aanzetten.
+  assert.equal(schakelaarStaatAan({ aan: 'ja' }), false)
+  assert.equal(schakelaarStaatAan({ aan: 1 }), false)
 })

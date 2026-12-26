@@ -12,6 +12,39 @@ import { zoekNaam } from '../shared/teams.js'
 // opgegeven; anders e-mail. Spelers die meldingen hebben uitgezet krijgen
 // niets.
 
+// ---------------------------------------------------------------------------
+// WhatsApp aan of uit
+// ---------------------------------------------------------------------------
+// Een schakelaar in het beheerscherm, los van de Twilio-instellingen. Staat
+// hij uit, dan gaat alles per e-mail — ook de proefberichten, want een proef
+// die iets anders doet dan de echte melding is nutteloos.
+//
+// Standaard UIT. Wie hem aanzet doet dat bewust. Zo kan de app nooit ongemerkt
+// WhatsApp-berichten blijven sturen, bijvoorbeeld terwijl wordt uitgezocht
+// waar een accountbeperking vandaan komt.
+const SCHAKELAAR = 'instellingen:whatsapp'
+
+// Apart van het lezen, zodat de standaardwaarde te testen is zonder database.
+export function schakelaarStaatAan(bewaard) {
+  return bewaard?.aan === true
+}
+
+export async function whatsappStaatAan() {
+  return schakelaarStaatAan(await kvGet(SCHAKELAAR))
+}
+
+export async function zetWhatsapp(aan) {
+  const nieuw = aan === true
+  await kvSet(SCHAKELAAR, { aan: nieuw, op: new Date().toISOString() })
+  return nieuw
+}
+
+// Mag er nú via WhatsApp verstuurd worden? Allebei nodig: de koppeling moet
+// ingesteld zijn én de schakelaar moet aan staan.
+async function magWhatsapp() {
+  return whatsappIngesteld() && await whatsappStaatAan()
+}
+
 // Vingerafdruk van wat we de spelers zouden vertellen: de uitslag plus ieders
 // punten. Hiermee onderscheiden we drie gevallen:
 //   - nog geen vingerafdruk  -> eerste verwerking, versturen
@@ -184,8 +217,8 @@ export function maakVoorspellingenTekst(v) {
 // stuurt de app vrije tekst, en die weigert WhatsApp buiten het venster van 24
 // uur. Zonder deze terugval zou iedereen met een telefoonnummer dan stilletjes
 // niets krijgen — slechter af dan voorheen, toen het gewoon e-mail was.
-async function verstuurAan(speler, gegevens, result, naamPerSpeler, { terugvalOpEmail = false } = {}) {
-  if (whatsappIngesteld() && speler.telefoon) {
+async function verstuurAan(speler, gegevens, result, naamPerSpeler, { terugvalOpEmail = false, viaWhatsapp = false } = {}) {
+  if (viaWhatsapp && speler.telefoon) {
     try {
       const variabelen = maakSjabloonVariabelen(gegevens, result, naamPerSpeler)
       await stuurWhatsappSjabloon(speler.telefoon, variabelen, {
@@ -229,11 +262,11 @@ export async function stuurUitslagNotificaties(result) {
   const naamPerSpeler = Object.fromEntries(spelers.map(s => [s.id, s.naam]))
 
   const ontvangers = spelers.filter(s => s.notificaties !== false)
-  const viaWhatsapp = whatsappIngesteld()
+  const viaWhatsapp = await magWhatsapp()
 
   const resultaten = await Promise.allSettled(ontvangers.map(speler => {
     const gegevens = maakBerichtGegevens(result, speler, { naamPerSpeler, isCorrectie })
-    return verstuurAan(speler, gegevens, result, naamPerSpeler, { terugvalOpEmail: true })
+    return verstuurAan(speler, gegevens, result, naamPerSpeler, { terugvalOpEmail: true, viaWhatsapp })
   }))
 
   const gelukt = resultaten.filter(r => r.status === 'fulfilled').length
@@ -302,8 +335,9 @@ export async function stuurVoorspellingenNotificaties(fixture, predicties) {
   const vrijeTekst = maakVoorspellingenTekst(variabelen)
 
   const ontvangers = spelers.filter(s => s.notificaties !== false)
+  const viaWhatsapp = await magWhatsapp()
   const resultaten = await Promise.allSettled(ontvangers.map(async speler => {
-    if (whatsappIngesteld() && speler.telefoon) {
+    if (viaWhatsapp && speler.telefoon) {
       try {
         await stuurWhatsappSjabloon(speler.telefoon, variabelen, {
           soort: SJABLOON_VOORSPELLINGEN,
@@ -426,8 +460,9 @@ export async function stuurHerinneringen(fixture) {
   const variabelen = [wedstrijd, tijd, String(fixture.matchId)]
   const vrijeTekst = maakHerinneringTekst([wedstrijd, tijd], link)
 
+  const viaWhatsapp = await magWhatsapp()
   const resultaten = await Promise.allSettled(ontvangers.map(async speler => {
-    if (whatsappIngesteld() && speler.telefoon) {
+    if (viaWhatsapp && speler.telefoon) {
       try {
         await stuurWhatsappSjabloon(speler.telefoon, variabelen, {
           soort: SJABLOON_HERINNERING,
@@ -496,7 +531,7 @@ export async function stuurTestMelding(speler, { soort = SJABLOON_UITSLAG, fixtu
   if (!echt) naamPerSpeler.voorbeeld = 'Voorbeeldspeler'
 
   const gegevens = maakBerichtGegevens(result, speler, { naamPerSpeler })
-  const info = await verstuurAan(speler, gegevens, result, naamPerSpeler)
+  const info = await verstuurAan(speler, gegevens, result, naamPerSpeler, { viaWhatsapp: await magWhatsapp() })
 
   return {
     ...info,
@@ -513,7 +548,7 @@ export async function stuurTestMelding(speler, { soort = SJABLOON_UITSLAG, fixtu
 // WhatsApp helemaal niet is ingesteld of er geen nummer bekend is, gaat het
 // per mail — dan is dat immers ook het echte kanaal.
 async function verstuurProef(speler, { soort, variabelen, vrijeTekst, mail }) {
-  if (whatsappIngesteld() && speler.telefoon) {
+  if (await magWhatsapp() && speler.telefoon) {
     await stuurWhatsappSjabloon(speler.telefoon, variabelen, { soort, vrijeTekst })
     return { kanaal: 'whatsapp', naar: `+${speler.telefoon}` }
   }

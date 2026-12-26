@@ -370,3 +370,28 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Aan/uit-knop voor WhatsApp. Groen als hij aan staat, grijs als hij uit staat
+   — en de tekst zegt het ook, zodat de kleur niet het enige signaal is. */
+.schakelaar {
+  border: 1px solid var(--psv-gray-md);
+  border-radius: 999px;
+  background: var(--psv-gray);
+  color: var(--psv-gray-lt);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 16px;
+  min-width: 56px;
+  cursor: pointer;
+}
+
+.schakelaarAan {
+  border-color: #3BA06A;
+  background: rgba(59,160,106,0.16);
+  color: var(--psv-white);
+}
+
+.schakelaar:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

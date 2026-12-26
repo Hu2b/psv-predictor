@@ -145,6 +145,12 @@ momenten bericht:
 > precies waar dat bericht voor bedoeld is. De andere twee zijn Utility en
 > noemen geen adres. De e-mailversies linken altijd gewoon door.
 
+**WhatsApp kan uit.** In het beheerscherm (Admin → Meldingen) staat een
+aan/uit-knop. Die staat **standaard uit**: dan gaan alle meldingen per e-mail,
+ook de proefberichten. Zo stuurt de app nooit ongemerkt WhatsApp-berichten, en
+kun je het kanaal uitsluiten zonder in Vercel te hoeven rommelen. De stand
+staat in KV onder `instellingen:whatsapp`.
+
 Alle drie hebben hun eigen sjabloon en hun eigen slot in KV
 (`notificatie:{matchId}`, `notificatie:voorspellingen:{matchId}` en
 `notificatie:herinnering:{matchId}`), zodat een herberekening of een tweede

@@ -3,7 +3,7 @@ import { zoekVolgnummer, berekenEnSlaResultaatOp, herberekenAlleTotalen, haalAll
 import { getPlayerById, alleGeverifieerdeSpelers } from './_players.js'
 import { verifieerBeheerderSessie } from './_auth.js'
 import { zetCors } from './_cors.js'
-import { stuurTestMelding } from './_notificaties.js'
+import { stuurTestMelding, whatsappStaatAan, zetWhatsapp } from './_notificaties.js'
 import { whatsappInstellingen } from './_whatsapp.js'
 
 async function slaHandmatigOp(wedstrijden) {
@@ -79,14 +79,24 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET' && req.query.action === 'meldinginstellingen') {
     const wa = whatsappInstellingen()
+    const aan = await whatsappStaatAan()
     return res.status(200).json({
       whatsapp: wa,
+      whatsappAan: aan,
       // Het kanaal dat een melding NU zou gebruiken voor de beheerder zelf.
-      kanaalVoorJou: wa.ingesteld && check.beheerder.telefoon ? 'whatsapp' : 'email',
+      // De schakelaar telt mee: staat die uit, dan is het gewoon e-mail.
+      kanaalVoorJou: aan && wa.ingesteld && check.beheerder.telefoon ? 'whatsapp' : 'email',
       jouwTelefoon: check.beheerder.telefoon ? `+${check.beheerder.telefoon}` : null,
       jouwEmail: check.beheerder.email,
       meldingenAan: check.beheerder.notificaties !== false,
     })
+  }
+
+  // De schakelaar om WhatsApp aan of uit te zetten, zonder in Vercel te hoeven
+  // rommelen. Staat hij uit, dan gaat alles per e-mail.
+  if (req.method === 'POST' && action === 'zetWhatsapp') {
+    const aan = await zetWhatsapp(body?.aan === true)
+    return res.status(200).json({ success: true, whatsappAan: aan })
   }
 
   // Proefbericht naar de beheerder zelf. Geeft bij een fout de melding van

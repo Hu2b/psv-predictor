@@ -8,6 +8,7 @@ export default function AdminMeldingen({ setMelding }) {
   // Houdt bij wélke proef er loopt ('uitslag' | 'voorspellingen' |
   // 'herinnering'), zodat alleen die ene knop op "Bezig…" springt.
   const [bezig, setBezig] = useState(null)
+  const [schakelen, setSchakelen] = useState(false)
   const [uitslag, setUitslag] = useState(null)
 
   async function laadInstellingen() {
@@ -22,6 +23,26 @@ export default function AdminMeldingen({ setMelding }) {
   }
 
   useEffect(() => { laadInstellingen() }, [])
+
+  // De schakelaar. Hij wordt pas groen als de server bevestigt dat hij om is,
+  // zodat het scherm nooit iets anders toont dan wat er echt staat.
+  async function zetWhatsapp(aan) {
+    setSchakelen(true)
+    try {
+      const r = await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'zetWhatsapp', aan, sessionToken: getSessionToken() })
+      })
+      const data = await r.json()
+      if (!data.success) throw new Error('mislukt')
+      await laadInstellingen()
+      setMelding({ type: 'ok', tekst: aan ? 'WhatsApp staat aan' : 'WhatsApp staat uit — alles gaat per e-mail' })
+    } catch (_) {
+      setMelding({ type: 'fout', tekst: 'Omzetten mislukt' })
+    }
+    setSchakelen(false)
+  }
 
   async function stuurTest(soort) {
     setBezig(soort)
@@ -63,6 +84,20 @@ export default function AdminMeldingen({ setMelding }) {
       </p>
 
       <div className={styles.predBlok}>
+        <div className={styles.predRij}>
+          <div className={styles.predInfo}>
+            <span className={styles.predNaam}>WhatsApp</span>
+          </div>
+          <button
+            className={`${styles.schakelaar} ${instellingen?.whatsappAan ? styles.schakelaarAan : ''}`}
+            onClick={() => zetWhatsapp(!instellingen?.whatsappAan)}
+            disabled={schakelen}
+            aria-pressed={Boolean(instellingen?.whatsappAan)}
+          >
+            {schakelen ? '…' : instellingen?.whatsappAan ? 'Aan' : 'Uit'}
+          </button>
+        </div>
+
         <div className={styles.predRij}>
           <div className={styles.predInfo}>
             <span className={styles.predNaam}>Kanaal nu</span>
@@ -123,6 +158,13 @@ export default function AdminMeldingen({ setMelding }) {
           </span>
         </div>
       </div>
+
+      {!instellingen?.whatsappAan && (
+        <p className={styles.leegTekst}>
+          ℹ️ WhatsApp staat uit, dus alle meldingen gaan per e-mail — ook de
+          proefberichten. Standaard staat hij uit; je zet hem hierboven aan.
+        </p>
+      )}
 
       {wa.ingesteld && wa.modus === 'vrije tekst' && (
         <p className={styles.leegTekst}>
